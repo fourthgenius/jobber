@@ -23,9 +23,11 @@ import llm
 import store
 from settings import file_stub, me, money
 
-HERE = Path(__file__).parent
-PAGE = HERE / "copilot.html"
-PROFILE = HERE / "profile.json"  # batch apply profile (read fresh; only "ai_answers" is written here)
+from paths import DATA, EXTENSION, FROZEN, RES, open_folder, seed
+
+HERE = RES
+PAGE = RES / "copilot.html"
+PROFILE = DATA / "profile.json"  # batch apply profile (read fresh; only "ai_answers" is written here)
 
 DEFAULTS = {"queue_min_fit": 65, "queue_max_age_days": 2, "followup_after_days": 7, "llm_max_per_run": 30,
             "llm_min_keyword_fit": 50, "alert_top_n": 10, "alert_min_fit": 70,
@@ -256,7 +258,7 @@ def _first_win():
     return (b[:1].lower() + b[1:]).rstrip(".") if b else "delivered measurable results in my current role"
 
 
-COVER_FILE = HERE / "cover_templates.json"
+COVER_FILE = seed("cover_templates.json")  # editable copy in your data folder
 
 
 def cover_templates() -> dict:
@@ -746,16 +748,42 @@ button{{padding:8px 14px;font-weight:600;cursor:pointer}}@media print{{.bar{{dis
 Save as {html.escape(fname)}.pdf</span></div><div class="hd"><b>{html.escape(m["name"])}</b><div>{contact + " · " if contact else ""}{date.today().strftime("%d %B %Y")}</div></div>{paras}</body></html>""".encode()
 
 
-# ---------------------------------------------------------------- Windows daily schedule
+# ---------------------------------------------------------------- daily schedule (Windows + Mac)
+def _daily_command() -> list[str]:
+    """What the daily task runs: the installed app with --daily, or this folder's Python + alerts.py --fetch."""
+    if FROZEN:
+        return [sys.executable, "--daily"]
+    return [sys.executable, str(RES / "alerts.py"), "--fetch"]
+
+
 def install_schedule(time_hhmm="08:30") -> dict:
-    if sys.platform != "win32":
-        raise RuntimeError("Daily schedule setup is for Windows; on Mac/Linux add `python alerts.py --fetch` to cron.")
-    bat = HERE / "daily.bat"
-    r = subprocess.run(["schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", time_hhmm, "/TN", "JobberDaily",
-                        "/TR", f'"{bat}"'], capture_output=True, text=True)
-    if r.returncode:
-        raise RuntimeError((r.stderr or r.stdout).strip()[:300])
-    return {"ok": True, "time": time_hhmm}
+    hh, mm = (int(x) for x in time_hhmm.split(":"))
+    if sys.platform == "win32":
+        if FROZEN:
+            tr = f'"{sys.executable}" --daily'
+        else:
+            tr = f'"{RES / "daily.bat"}"'
+        r = subprocess.run(["schtasks", "/Create", "/F", "/SC", "DAILY", "/ST", f"{hh:02d}:{mm:02d}",
+                            "/TN", "JobberDaily", "/TR", tr], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError((r.stderr or r.stdout).strip()[:300])
+        return {"ok": True, "time": time_hhmm}
+    if sys.platform == "darwin":  # launchd: runs at the set time, or at next wake if the Mac was asleep
+        import plistlib
+        label = "com.jobber.daily"
+        plist = Path.home() / "Library" / "LaunchAgents" / f"{label}.plist"
+        plist.parent.mkdir(parents=True, exist_ok=True)
+        log = str(DATA / "daily.log")
+        plist.write_bytes(plistlib.dumps({
+            "Label": label, "ProgramArguments": _daily_command(), "WorkingDirectory": str(DATA),
+            "StartCalendarInterval": {"Hour": hh, "Minute": mm},
+            "StandardOutPath": log, "StandardErrorPath": log}))
+        subprocess.run(["launchctl", "unload", str(plist)], capture_output=True)
+        r = subprocess.run(["launchctl", "load", str(plist)], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError((r.stderr or r.stdout).strip()[:300])
+        return {"ok": True, "time": time_hhmm}
+    raise RuntimeError(f"On Linux add this to `crontab -e`:  {mm} {hh} * * * {' '.join(_daily_command())}")
 
 
 # ---------------------------------------------------------------- HTTP
@@ -884,12 +912,10 @@ def handle(h, method, body=None):
                 import alerts
                 return h._send(200, alerts.send_digest())
             if path == "/api/copilot/open-extension":
-                ext = HERE / "chrome-extension"
-                if sys.platform != "win32" or not ext.exists():
-                    raise RuntimeError(f"Open this folder yourself: {ext}")
-                import os
-                os.startfile(str(ext))  # noqa: S606 (opens Explorer on the user's own machine)
-                return h._send(200, {"ok": True})
+                if not EXTENSION.exists():
+                    raise RuntimeError(f"Open this folder yourself: {EXTENSION}")
+                open_folder(EXTENSION)
+                return h._send(200, {"ok": True, "path": str(EXTENSION)})
             if path == "/api/copilot/schedule":
                 return h._send(200, install_schedule(body.get("time") or "08:30"))
             return h._send(404, {"error": "not found"})

@@ -19,7 +19,26 @@ Works for any field: product, engineering, data, design, marketing, sales, opera
 
 **AI is optional.** Everything above works with templates and rules. Add a [Claude API key](https://console.anthropic.com) (Copilot → Setup) to also get AI fit scores, written cover notes, rewritten CVs, screening answers, richer interview briefs, job-specific questions and feedback on your mock answers.
 
-## Quick start
+## Install (no Terminal, no Python)
+
+Download the app from the **[latest release](https://github.com/fourthgenius/jobber/releases/latest)**:
+
+| Your computer | Download | Then |
+|---|---|---|
+| **Mac with Apple chip** (M1 or newer) | `Jobber-mac-apple-silicon.dmg` | Open it, drag **Jobber** into **Applications**, open Jobber from Applications. |
+| **Mac with Intel chip** | `Jobber-mac-intel.dmg` | Same as above. Not sure which Mac you have? Apple menu → About This Mac → "Chip". |
+| **Windows 10 / 11** | `Jobber-Setup.exe` | Run it and click through. Jobber opens when it finishes, and it's in the Start menu. |
+
+Jobber opens in your browser at **http://127.0.0.1:8765** at the Setup page and puts a small **J** icon in your menu bar (Mac) or system tray (Windows, bottom-right, maybe under the ^ arrow). Use that icon to reopen the dashboard, start a search, open your data folder, or quit. Fill in Setup, press **Save**, go to **Jobs** and press **Find new jobs**. The first full search takes about 5-10 minutes because LinkedIn and job sites are queried slowly on purpose.
+
+**First open shows a warning.** Jobber is free and isn't signed with a paid Apple / Microsoft developer certificate, so your computer asks you to confirm once:
+- **Mac:** you'll see *"Apple could not verify Jobber…"*. Click **Done**, then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Jobber, and confirm with your password. (On older macOS: right-click Jobber → Open → Open.)
+- **Windows:** you'll see *"Windows protected your PC"*. Click **More info → Run anyway**.
+
+**Your data stays on your computer**, in a folder outside the app, so updating or reinstalling never touches it:
+Mac `~/Library/Application Support/Jobber`, Windows `%APPDATA%\Jobber`. To update, just install the new version over the old one.
+
+## Run from source (developers)
 
 You need **Python 3.10+** ([python.org](https://www.python.org/downloads/)). On Windows, tick "Add Python to PATH" during install.
 
@@ -33,7 +52,7 @@ Then start it:
 - **Windows:** double-click `start.bat`
 - **Mac / Linux:** run `./start.sh` in a terminal
 
-The first run creates a private Python environment (`.venv`) and installs dependencies, which takes a minute or two. Your browser then opens **http://127.0.0.1:8765** at the Setup page. Fill it in, press **Save**, go to **Jobs** and press **Find new jobs**. The first full search takes about 5-10 minutes because LinkedIn and job sites are queried slowly on purpose.
+The first run creates a private Python environment (`.venv`) and installs dependencies, which takes a minute or two. Run from source, your personal files live in the project folder itself (all git-ignored).
 
 <details><summary>Manual install (any OS)</summary>
 
@@ -45,6 +64,9 @@ python app.py
 ```
 </details>
 
+### Building the app yourself
+GitHub Actions builds the Mac `.dmg` files and the Windows installer on every `v*` tag (`.github/workflows/desktop.yml`) and attaches them to the release; Actions → Desktop app → Run workflow builds them without releasing. To build locally: `pip install -r requirements.txt -r packaging/requirements-desktop.txt` then `pyinstaller packaging/jobber.spec` (output in `dist/`). The entry point is `jobber_desktop.py`; `paths.py` decides where data lives.
+
 ### LinkedIn (optional)
 LinkedIn is read from its public job pages in a real, **logged-out** browser window, so no account is involved. It needs Google Chrome or Microsoft Edge installed. If neither is found, run `python -m playwright install chromium` once inside the virtual environment. To skip LinkedIn, untick it in Setup.
 
@@ -55,13 +77,13 @@ LinkedIn is read from its public job pages in a real, **logged-out** browser win
 
 ### Chrome extension (for faster applying)
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose the `chrome-extension` folder in this project.
+2. Click **Load unpacked** and choose the `chrome-extension` folder: in the app, click the Jobber menu bar / tray icon → **Open Chrome extension folder** (it lives in your data folder); from source, it's the folder in this project.
 3. Pin "Jobber Autofill". On Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable and most forms it fills your details from Setup and attaches your resume. Press Alt+Shift+F on any other site. It never presses Submit.
 
 ### Daily search + Telegram digest (optional)
 - **Telegram:** create a bot with @BotFather, paste the token in Copilot → Setup, send "hi" to your bot, press **Find my chat** then **Send test**.
-- **Windows:** Copilot → Setup → **Schedule daily** (or run `install_daily.bat`) registers a daily 08:30 task.
-- **Mac / Linux:** `crontab -e` and add `30 8 * * * /full/path/to/jobber/daily.sh`.
+- **Mac and Windows:** Copilot → Setup → **Schedule daily 8:30** registers a daily search + digest (a Task Scheduler task on Windows, a LaunchAgent on Mac that also runs when the Mac wakes if it was asleep at 8:30). Works for the app and for source installs. Windows source installs can also run `install_daily.bat`.
+- **Linux:** `crontab -e` and add `30 8 * * * /full/path/to/jobber/daily.sh`.
 
 ## Where to search
 

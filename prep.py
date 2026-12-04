@@ -11,7 +11,6 @@ import json
 import random
 import re
 from datetime import datetime
-from pathlib import Path
 from urllib.parse import parse_qs, quote_plus, urlparse
 
 import coach
@@ -20,7 +19,9 @@ import llm
 import store
 from settings import money
 
-HERE = Path(__file__).parent
+from paths import RES
+
+HERE = RES  # read-only bundled files (page, question bank, companies.json)
 PAGE = HERE / "prep.html"
 QFILE = HERE / "questions.json"
 

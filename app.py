@@ -6,10 +6,10 @@ import threading
 import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
 import fetch
 import store
+from paths import RES
 
 try:  # batch apply / autofill (separate module; app works without it)
     import autofill
@@ -26,10 +26,10 @@ except ImportError:
     copilot = None
 
 PORT = 8765
-INDEX = Path(__file__).with_name("index.html")
-THEME = Path(__file__).with_name("theme.css")
-UIJS = Path(__file__).with_name("ui.js")
-SETUP = Path(__file__).with_name("setup.html")
+INDEX = RES / "index.html"
+THEME = RES / "theme.css"
+UIJS = RES / "ui.js"
+SETUP = RES / "setup.html"
 STATE = {"running": False, "log": [], "last": None, "summary": None, "started": None, "eta_seconds": None}
 
 
@@ -157,8 +157,7 @@ class H(BaseHTTPRequestHandler):
         if autofill and self.path.startswith(("/apply", "/api/apply")):
             return autofill.handle(self, "POST", body)
         if self.path == "/api/refresh":
-            if not STATE["running"]:
-                threading.Thread(target=_refresh, daemon=True).start()
+            start_refresh()
             return self._send(202, {"started": True})
         if self.path.startswith("/api/jobs/"):
             jid = self.path.rsplit("/", 1)[1]
@@ -174,6 +173,13 @@ class H(BaseHTTPRequestHandler):
 def _open(url):
     """Open in Chrome when installed (the Batch apply extension lives there), else the default browser."""
     import os
+    import subprocess
+    import sys
+    if sys.platform == "darwin":
+        for app in ("/Applications/Google Chrome.app", os.path.expanduser("~/Applications/Google Chrome.app")):
+            if os.path.exists(app):
+                return subprocess.Popen(["open", "-a", app, url])
+        return subprocess.Popen(["open", url])
     for exe in (r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
                 r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe",
                 r"%LocalAppData%\Google\Chrome\Application\chrome.exe"):
@@ -184,12 +190,26 @@ def _open(url):
     webbrowser.open(url)
 
 
-if __name__ == "__main__":
+def serve() -> ThreadingHTTPServer:
+    """Prepare your data files and return the dashboard server (not yet serving)."""
     settings.ensure_files()
     with store.conn() as c:
         store.repair(c)
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    url = f"http://127.0.0.1:{PORT}"
-    print(f"Jobber running at {url}  (Ctrl+C to stop)")
-    threading.Timer(0.8, lambda: _open(url)).start()
+    return ThreadingHTTPServer(("127.0.0.1", PORT), H)
+
+
+def start_refresh() -> bool:
+    """Start a job search in the background (same as the dashboard's Find jobs button)."""
+    if STATE["running"]:
+        return False
+    threading.Thread(target=_refresh, daemon=True).start()
+    return True
+
+
+URL = f"http://127.0.0.1:{PORT}"
+
+if __name__ == "__main__":
+    srv = serve()
+    print(f"Jobber running at {URL}  (Ctrl+C to stop)")
+    threading.Timer(0.8, lambda: _open(URL)).start()
     srv.serve_forever()

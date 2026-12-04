@@ -9,9 +9,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from pathlib import Path
 
-HERE = Path(__file__).parent
+from paths import DATA, RES
+
+HERE = DATA
 SECRETS = HERE / "secrets.json"
 CV_FILE = HERE / "cv.md"
 MODEL = "claude-opus-5-5"
@@ -22,8 +23,8 @@ class NoKey(RuntimeError):
 
 
 def secrets() -> dict:
-    if not SECRETS.exists() and (HERE / "secrets.example.json").exists():
-        shutil.copy(HERE / "secrets.example.json", SECRETS)
+    if not SECRETS.exists() and (RES / "secrets.example.json").exists():
+        shutil.copy(RES / "secrets.example.json", SECRETS)
     try:
         return json.loads(SECRETS.read_text(encoding="utf-8"))
     except (OSError, ValueError):

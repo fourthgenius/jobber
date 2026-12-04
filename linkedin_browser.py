@@ -12,10 +12,11 @@ import random
 import re
 import time
 from datetime import date, timedelta
-from pathlib import Path
 from urllib.parse import quote_plus
 
-PROFILE = Path(__file__).with_name(".li_guest")  # cookies of a guest visitor only; never signed in
+from paths import DATA
+
+PROFILE = DATA / ".li_guest"  # cookies of a guest visitor only; never signed in
 
 
 def _ctx(p, headless=False):

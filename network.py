@@ -19,7 +19,6 @@ import json
 import re
 import time
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 
 import requests
@@ -27,7 +26,9 @@ import requests
 import store
 from settings import me
 
-HERE = Path(__file__).parent
+from paths import RES
+
+HERE = RES  # page only
 PAGE = HERE / "network.html"
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) personal-jobber/1.0 (low volume)",
       "Accept-Language": "en-US,en;q=0.9"}

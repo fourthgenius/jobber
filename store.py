@@ -6,9 +6,10 @@ import json
 import re
 import sqlite3
 from datetime import date, datetime
-from pathlib import Path
 
-DB = Path(__file__).with_name("jobs.db")
+from paths import DATA
+
+DB = DATA / "jobs.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
