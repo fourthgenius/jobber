@@ -20,13 +20,14 @@ import re
 import threading
 import time
 from datetime import datetime
-from pathlib import Path
 
 import store
 
-HERE = Path(__file__).parent
+from paths import DATA, EXTENSION, RES, seed
+
+HERE = DATA
 PROFILE = HERE / "profile.json"
-PAGE = HERE / "apply.html"
+PAGE = RES / "apply.html"
 
 FAST = {"greenhouse", "lever", "ashby", "smartrecruiters", "workable"}
 EASE = {**{a: "fast" for a in FAST}, "workday": "slow", "company site": "maybe",
@@ -64,7 +65,7 @@ def ext_profile() -> dict:
     p = load_profile()
     resume = HERE / p.get("resume_file", "resume.pdf")
     try:
-        cover = json.loads((HERE / "cover_templates.json").read_text(encoding="utf-8"))
+        cover = json.loads(seed("cover_templates.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         cover = {"default_hook": "", "templates": {}}
     # your own answers win; AI screening answers (copilot.py) fill the gaps
@@ -77,7 +78,7 @@ def ext_profile() -> dict:
             "updated": datetime.now().isoformat(timespec="seconds")}
 
 
-SNAPSHOT = HERE / "chrome-extension" / "snapshot.json"
+SNAPSHOT = EXTENSION / "snapshot.json"
 
 
 def write_snapshot():

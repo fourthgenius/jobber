@@ -23,3 +23,7 @@ __pycache__/
 .apply_browser/
 .DS_Store
 Thumbs.db
+
+# Desktop app build output
+build/
+dist/

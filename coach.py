@@ -16,11 +16,12 @@ from __future__ import annotations
 import json
 import re
 import xml.etree.ElementTree as ET
-from pathlib import Path
 from urllib.parse import quote, quote_plus
 from urllib.request import Request, urlopen
 
-HERE = Path(__file__).parent
+from paths import RES
+
+HERE = RES  # read-only bundled data (companies.json)
 UA = {"User-Agent": "Jobber/1.0 (open-source job search helper)"}
 
 # ---------------------------------------------------------------- competencies

@@ -1,6 +1,7 @@
 """Your personal settings: search config, application profile, CV and resume.
 
-Personal files live next to the app and are git-ignored:
+Personal files live in paths.DATA: next to the code when run from source (git-ignored),
+or in your user data folder when run as the installed app:
   config.json   what to search for (roles, locations, pay, sources)  <- copied from config.example.json
   profile.json  answers for application forms                         <- copied from profile.example.json
   cv.md         your CV as text (used for fit scoring, tailoring, prep) <- copied from cv.example.md
@@ -13,9 +14,10 @@ from __future__ import annotations
 import base64
 import json
 import shutil
-from pathlib import Path
 
-HERE = Path(__file__).parent
+from paths import DATA, RES
+
+HERE = DATA
 CONFIG = HERE / "config.json"
 PROFILE = HERE / "profile.json"
 CV = HERE / "cv.md"
@@ -142,8 +144,8 @@ def search_queries(cfg) -> list[str]:
 
 def ensure_files():
     for target, example in EXAMPLES.items():
-        if not target.exists() and (HERE / example).exists():
-            shutil.copy(HERE / example, target)
+        if not target.exists() and (RES / example).exists():
+            shutil.copy(RES / example, target)
 
 
 def load_cfg() -> dict:

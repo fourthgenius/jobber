@@ -7,7 +7,8 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from pathlib import Path
+
+from paths import DATA
 
 import filters
 import settings
@@ -23,7 +24,7 @@ def estimate_seconds(cfg=None) -> int:
     cfg = cfg or load_cfg()
     li = bool(cfg["sources"].get("linkedin"))
     try:
-        last = json.loads(Path(__file__).with_name("last_search.json").read_text(encoding="utf-8"))
+        last = json.loads((DATA / "last_search.json").read_text(encoding="utf-8"))
         if last.get("seconds") and last.get("linkedin", li) == li:
             return max(60, int(last["seconds"]))
     except (OSError, ValueError):
@@ -137,7 +138,7 @@ def run(log=print) -> dict:
         log("  dropped: " + ", ".join(f"{n} {r}" for r, n in dropped.most_common()))
     log(f"Done: {len(raw)} raw -> {kept} relevant ({soft} below salary/exp bar), {new} new")
     try:  # last search's numbers, for troubleshooting (python diagnose.py goes deeper)
-        (Path(__file__).with_name("last_search.json")).write_text(
+        ((DATA / "last_search.json")).write_text(
             json.dumps(dict(summary, at=datetime.now().isoformat(timespec="seconds")), indent=1), encoding="utf-8")
     except OSError:
         pass

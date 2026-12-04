@@ -1,0 +1,87 @@
+name: Desktop app
+
+# Builds Jobber.dmg (Mac, Apple Silicon + Intel) and Jobber-Setup.exe (Windows).
+# Push a tag like v1.0.0 to publish them on the Releases page; any other run keeps them as build artifacts.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["packaging/**", "jobber_desktop.py", "paths.py", "app.py", "requirements.txt", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest,     asset: Jobber-mac-apple-silicon.dmg }
+          - { os: macos-15-intel,   asset: Jobber-mac-intel.dmg }
+          - { os: windows-latest,   asset: Jobber-Setup.exe }
+    runs-on: ${{ matrix.os }}
+    env:
+      APP_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '0.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r packaging/requirements-desktop.txt
+      - name: Build app
+        run: pyinstaller --noconfirm --clean packaging/jobber.spec
+
+      - name: Smoke test (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          export JOBBER_DATA="$RUNNER_TEMP/jobber-data"
+          dist/Jobber.app/Contents/MacOS/Jobber --no-tray &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/setup -o /dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8765/setup | grep -qi jobber
+          curl -sf http://127.0.0.1:8765/api/setup -o /dev/null
+          ls "$JOBBER_DATA"; test -f "$JOBBER_DATA/config.json"; test -f "$JOBBER_DATA/chrome-extension/manifest.json"
+          kill %1
+      - name: Make DMG
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dmg && cp -R dist/Jobber.app dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname Jobber -srcfolder dmg -ov -format UDZO "dist/${{ matrix.asset }}"
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:JOBBER_DATA = "$env:RUNNER_TEMP\jobber-data"
+          $p = Start-Process dist\Jobber\Jobber.exe -ArgumentList "--no-tray" -PassThru
+          $ok = $false
+          foreach ($i in 1..30) { try { $r = Invoke-WebRequest http://127.0.0.1:8765/setup -UseBasicParsing; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch {}; Start-Sleep 2 }
+          if (-not $ok) { Get-Content "$env:JOBBER_DATA\jobber.log" -ErrorAction SilentlyContinue; throw "app did not start" }
+          Invoke-WebRequest http://127.0.0.1:8765/api/setup -UseBasicParsing | Out-Null
+          if (-not (Test-Path "$env:JOBBER_DATA\config.json")) { throw "no config.json" }
+          if (-not (Test-Path "$env:JOBBER_DATA\chrome-extension\manifest.json")) { throw "no extension" }
+          Stop-Process -Id $p.Id -Force
+      - name: Make installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -c "from PIL import Image; Image.open('packaging/icon.png').save('dist/icon.ico', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") { $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6" }
+            else { choco install innosetup -y --no-progress; $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6" }
+          }
+          iscc /DAppVersion=$($env:APP_VERSION.TrimStart('v')) packaging\jobber.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+      - name: Publish to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ matrix.asset }}
+          generate_release_notes: true

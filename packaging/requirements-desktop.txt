@@ -1,0 +1,4 @@
+# Extra packages for building the desktop app (on top of ../requirements.txt)
+pyinstaller>=6.10
+pystray>=0.19
+pillow>=10
